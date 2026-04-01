@@ -1,6 +1,7 @@
 'use client';
 
 import { useWallet } from '@/lib/hooks/use-wallet';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { Coins, Heart } from 'lucide-react';
 
 export function Header() {
@@ -41,6 +42,8 @@ export function Header() {
               </span>
             </div>
           )}
+          
+          <ThemeToggle />
         </div>
       </div>
     </header>
