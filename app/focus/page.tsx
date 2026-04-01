@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import {
@@ -20,7 +20,7 @@ import { useWallet } from '@/lib/hooks/use-wallet';
 import { useForest } from '@/lib/hooks/use-forest';
 import { useSessions } from '@/lib/hooks/use-sessions';
 import { calculateEarnedCoins, type TreeType } from '@/lib/types';
-import { Coins, X } from 'lucide-react';
+import { Coins, X, Pause, Play } from 'lucide-react';
 
 interface SessionParams {
   duration: number;
@@ -37,6 +37,7 @@ export default function FocusPage() {
   const [sessionParams, setSessionParams] = useState<SessionParams | null>(null);
   const [remainingSeconds, setRemainingSeconds] = useState(0);
   const [isRunning, setIsRunning] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const [showGiveUpDialog, setShowGiveUpDialog] = useState(false);
   const [showCompleteModal, setShowCompleteModal] = useState(false);
   const [sessionResult, setSessionResult] = useState<{
@@ -45,11 +46,18 @@ export default function FocusPage() {
     donatedCoins?: number;
     treeType?: TreeType;
   } | null>(null);
+  
+  // Use ref to prevent double initialization
+  const initializedRef = useRef(false);
+  const sessionCompletedRef = useRef(false);
 
-  // Load session params from sessionStorage
+  // Load session params from sessionStorage - only once
   useEffect(() => {
+    if (initializedRef.current) return;
+    
     const stored = sessionStorage.getItem('focusSession');
     if (stored) {
+      initializedRef.current = true;
       const params = JSON.parse(stored) as SessionParams;
       setSessionParams(params);
       setRemainingSeconds(params.duration * 60);
@@ -63,11 +71,12 @@ export default function FocusPage() {
       // No session params, redirect to home
       router.push('/');
     }
-  }, [router, removeCoins]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [router]);
 
   // Timer countdown
   useEffect(() => {
-    if (!isRunning || remainingSeconds <= 0) return;
+    if (!isRunning || isPaused || remainingSeconds <= 0) return;
 
     const interval = setInterval(() => {
       setRemainingSeconds((prev) => {
@@ -80,17 +89,12 @@ export default function FocusPage() {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [isRunning]);
+  }, [isRunning, isPaused, remainingSeconds]);
 
-  // Handle session complete
-  useEffect(() => {
-    if (remainingSeconds === 0 && sessionParams && isRunning) {
-      handleSuccess();
-    }
-  }, [remainingSeconds, sessionParams, isRunning]);
-
+  // Handle session complete when timer reaches 0
   const handleSuccess = useCallback(() => {
-    if (!sessionParams) return;
+    if (!sessionParams || sessionCompletedRef.current) return;
+    sessionCompletedRef.current = true;
     
     setIsRunning(false);
     const earned = calculateEarnedCoins(sessionParams.duration, sessionParams.stake);
@@ -119,8 +123,16 @@ export default function FocusPage() {
     setShowCompleteModal(true);
   }, [sessionParams, addCoins, addTree, addSession]);
 
+  // Handle timer reaching zero
+  useEffect(() => {
+    if (remainingSeconds === 0 && sessionParams && isRunning && !sessionCompletedRef.current) {
+      handleSuccess();
+    }
+  }, [remainingSeconds, sessionParams, isRunning, handleSuccess]);
+
   const handleGiveUp = () => {
-    if (!sessionParams) return;
+    if (!sessionParams || sessionCompletedRef.current) return;
+    sessionCompletedRef.current = true;
     
     setIsRunning(false);
     
@@ -145,29 +157,41 @@ export default function FocusPage() {
     setShowGiveUpDialog(false);
   };
 
+  const handlePauseToggle = () => {
+    setIsPaused(!isPaused);
+  };
+
   if (!sessionParams) {
     return (
       <div className="flex h-[calc(100vh-8rem)] items-center justify-center">
-        <p className="text-muted-foreground">Loading session...</p>
+        <div className="flex flex-col items-center gap-4">
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+          <p className="text-muted-foreground">Loading session...</p>
+        </div>
       </div>
     );
   }
 
   const totalSeconds = sessionParams.duration * 60;
-  const progress = 1 - remainingSeconds / totalSeconds;
+  const progress = totalSeconds > 0 ? 1 - remainingSeconds / totalSeconds : 0;
 
   return (
-    <div className="flex min-h-[calc(100vh-3.5rem)] flex-col bg-background">
+    <div className="flex min-h-[calc(100vh-3.5rem)] flex-col bg-gradient-to-b from-background to-muted/30">
       {/* Stakes indicator */}
-      <div className="flex items-center justify-center gap-2 bg-muted/50 py-2">
-        <Coins className="h-4 w-4 text-[oklch(var(--coin-dark))]" />
-        <span className="text-sm font-medium text-muted-foreground">
+      <div className="flex items-center justify-center gap-2 border-b border-border/50 bg-card py-3 shadow-sm">
+        <Coins className="h-4 w-4 text-amber-500" />
+        <span className="text-sm font-medium">
           {sessionParams.stake} coins at stake
         </span>
+        {isPaused && (
+          <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">
+            PAUSED
+          </span>
+        )}
       </div>
 
       {/* Main focus area */}
-      <div className="flex flex-1 flex-col items-center justify-center gap-8 p-6">
+      <div className="flex flex-1 flex-col items-center justify-center gap-6 p-6">
         {/* Timer */}
         <TimerDisplay
           remainingSeconds={remainingSeconds}
@@ -175,7 +199,27 @@ export default function FocusPage() {
         />
 
         {/* Growing tree */}
-        <GrowingTree progress={progress} className="h-48 w-48" />
+        <div className="relative">
+          <GrowingTree progress={progress} className="h-52 w-52" />
+          {isPaused && (
+            <div className="absolute inset-0 flex items-center justify-center rounded-full bg-background/80">
+              <span className="text-lg font-semibold text-muted-foreground">Paused</span>
+            </div>
+          )}
+        </div>
+
+        {/* Progress bar */}
+        <div className="w-full max-w-xs">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+            <div 
+              className="h-full rounded-full bg-primary transition-all duration-1000 ease-linear"
+              style={{ width: `${progress * 100}%` }}
+            />
+          </div>
+          <p className="mt-2 text-center text-xs text-muted-foreground">
+            {Math.round(progress * 100)}% complete
+          </p>
+        </div>
 
         {/* Encouragement text */}
         <p className="text-center text-sm text-muted-foreground">
@@ -183,15 +227,34 @@ export default function FocusPage() {
           {progress >= 0.25 && progress < 0.5 && "A sprout emerges. You can do this!"}
           {progress >= 0.5 && progress < 0.75 && "Your tree is growing strong!"}
           {progress >= 0.75 && progress < 1 && "Almost there! Your tree is nearly complete!"}
+          {progress >= 1 && "Congratulations! Your tree is fully grown!"}
         </p>
       </div>
 
-      {/* Give up button */}
-      <div className="p-6 pb-8">
+      {/* Action buttons */}
+      <div className="flex flex-col gap-3 p-6 pb-8">
+        <Button
+          variant="outline"
+          onClick={handlePauseToggle}
+          className="w-full gap-2"
+        >
+          {isPaused ? (
+            <>
+              <Play className="h-4 w-4" />
+              Resume Focus
+            </>
+          ) : (
+            <>
+              <Pause className="h-4 w-4" />
+              Pause
+            </>
+          )}
+        </Button>
+        
         <Button
           variant="ghost"
           onClick={() => setShowGiveUpDialog(true)}
-          className="w-full text-muted-foreground hover:text-destructive"
+          className="w-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
         >
           <X className="mr-2 h-4 w-4" />
           Give Up
