@@ -5,7 +5,31 @@ export interface Tree {
   type: TreeType;
   earnedAt: string;
   sessionDuration: number;
+  blockedApps?: string[];
 }
+
+// Apps that users can choose to avoid
+export interface BlockedApp {
+  id: string;
+  name: string;
+  icon: string;
+  category: 'social' | 'entertainment' | 'gaming' | 'other';
+}
+
+export const AVAILABLE_APPS: BlockedApp[] = [
+  { id: 'instagram', name: 'Instagram', icon: '📸', category: 'social' },
+  { id: 'tiktok', name: 'TikTok', icon: '🎵', category: 'social' },
+  { id: 'twitter', name: 'X (Twitter)', icon: '🐦', category: 'social' },
+  { id: 'facebook', name: 'Facebook', icon: '👥', category: 'social' },
+  { id: 'snapchat', name: 'Snapchat', icon: '👻', category: 'social' },
+  { id: 'youtube', name: 'YouTube', icon: '▶️', category: 'entertainment' },
+  { id: 'netflix', name: 'Netflix', icon: '🎬', category: 'entertainment' },
+  { id: 'twitch', name: 'Twitch', icon: '🎮', category: 'entertainment' },
+  { id: 'reddit', name: 'Reddit', icon: '🤖', category: 'social' },
+  { id: 'discord', name: 'Discord', icon: '💬', category: 'social' },
+  { id: 'whatsapp', name: 'WhatsApp', icon: '💚', category: 'social' },
+  { id: 'telegram', name: 'Telegram', icon: '✈️', category: 'social' },
+];
 
 export interface Session {
   id: string;
@@ -16,6 +40,7 @@ export interface Session {
   startedAt: string;
   endedAt: string;
   treeEarned?: Tree;
+  blockedApps?: string[];
 }
 
 export interface Wallet {

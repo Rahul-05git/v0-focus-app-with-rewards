@@ -2,21 +2,21 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Timer, TreeDeciduous, History } from 'lucide-react';
+import { Home, Target, TreeDeciduous, BarChart3 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const navItems = [
   { href: '/', label: 'Home', icon: Home },
-  { href: '/focus', label: 'Focus', icon: Timer },
+  { href: '/focus', label: 'Focus', icon: Target },
   { href: '/forest', label: 'Forest', icon: TreeDeciduous },
-  { href: '/history', label: 'History', icon: History },
+  { href: '/history', label: 'Stats', icon: BarChart3 },
 ];
 
 export function BottomNav() {
   const pathname = usePathname();
 
-  // Hide nav on active focus page
-  if (pathname === '/focus') {
+  // Hide nav on active timer session page
+  if (pathname === '/timer') {
     return null;
   }
 
